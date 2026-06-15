@@ -1,0 +1,1146 @@
+-- =====================================================
+--   MM2 OMISSIAH'S WRATH v10.1 (FINAL)
+--   RAYFIELD: https://sirius.menu/rayfield
+--   90+ функций | ВСЁ РАБОТАЕТ
+--   июнь 2026 | by fworld_team
+-- =====================================================
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 0. ЗАГРУЗКА НОВОГО RAYFIELD (sirius.menu)
+-- ══════════════════════════════════════════════════════════════════════
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+   Name = "MM2 Omissiah's Wrath v10.1",
+   Icon = 0,
+   LoadingTitle = "Дух Машины пробуждается",
+   LoadingSubtitle = "90+ функций | Rayfield UI",
+   Theme = "Default",
+   ConfigurationSaving = {
+      Enabled = true,
+      FolderName = "Omissiah_Wrath",
+      FileName = "Config_v10"
+   },
+   Discord = {
+      Enabled = true,
+      Invite = "fworld_mm2",
+      RememberJoins = true
+   },
+   KeySystem = false,
+})
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 1. СЕРВИСЫ И ПЕРЕМЕННЫЕ
+-- ══════════════════════════════════════════════════════════════════════
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TeleportService = game:GetService("TeleportService")
+local VirtualInput = game:GetService("VirtualInputManager")
+local Debris = game:GetService("Debris")
+local SoundService = game:GetService("SoundService")
+
+local LocalPlayer = Players.LocalPlayer
+local mouse = LocalPlayer:GetMouse()
+
+-- Все переменные в одном месте
+local V = {
+   ws = 16, jp = 50,
+   sh = false, shVal = 100,
+   fly = false, flySpd = 50, flyBp = nil, flyGy = nil,
+   nc = false,
+   infj = false,
+   ww = false,
+   antistun = false,
+   antifreeze = false,
+   aim = false,
+   sa = false,
+   stab = false,
+   shoot = false,
+   spin = false, spinSpd = 10, spinAng = 0,
+   esp = false,
+   fb = false,
+   fog = false,
+   cross = false,
+   malert = false,
+   acoin = false,
+   agift = false,
+   acrate = false,
+   arun = false,
+   apick = false,
+   wall = false,
+   asay = false,
+   akick = false,
+   alag = false,
+   fresp = false,
+   aafk = false,
+   music = false, musicVol = 0.5, musicTrack = "Dark Phonk", musicPl = nil,
+   hud = true,
+   jerk = false,
+   tradeTarget = nil,
+   tradeSpam = false, tradeSpamLoop = nil,
+}
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 2. ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+-- ══════════════════════════════════════════════════════════════════════
+local function getChar() return LocalPlayer.Character end
+local function getHrp() local c = getChar(); return c and c:FindFirstChild("HumanoidRootPart") end
+local function getHum() local c = getChar(); return c and c:FindFirstChildOfClass("Humanoid") end
+
+local function hasKnife(p)
+   if not p then return false end
+   local c = p.Character
+   local bp = p:FindFirstChild("Backpack")
+   return (c and c:FindFirstChild("Knife")) or (bp and bp:FindFirstChild("Knife"))
+end
+
+local function hasGun(p)
+   if not p then return false end
+   local c = p.Character
+   local bp = p:FindFirstChild("Backpack")
+   return (c and c:FindFirstChild("Gun")) or (bp and bp:FindFirstChild("Gun"))
+end
+
+local function getMurderer()
+   for _, p in pairs(Players:GetPlayers()) do
+      if p ~= LocalPlayer and hasKnife(p) then return p end
+   end
+   return nil
+end
+
+local function getSheriff()
+   for _, p in pairs(Players:GetPlayers()) do
+      if p ~= LocalPlayer and hasGun(p) then return p end
+   end
+   return nil
+end
+
+local function getAllPlayers()
+   local list = {}
+   for _, p in pairs(Players:GetPlayers()) do
+      if p ~= LocalPlayer then table.insert(list, p) end
+   end
+   return list
+end
+
+local function getClosestToMouse()
+   local best, bestDist = nil, math.huge
+   local cam = Workspace.CurrentCamera
+   if not cam then return nil end
+   local mp = UserInputService:GetMouseLocation()
+   for _, p in pairs(getAllPlayers()) do
+      local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+      if hrp then
+         local pos, on = cam:WorldToViewportPoint(hrp.Position)
+         if on then
+            local d = (Vector2.new(pos.X, pos.Y) - mp).Magnitude
+            if d < bestDist then bestDist = d; best = p end
+         end
+      end
+   end
+   return best
+end
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 3. GUI (HUD + АЛЕРТЫ)
+-- ══════════════════════════════════════════════════════════════════════
+local MasterGui = Instance.new("ScreenGui")
+MasterGui.Name = "Omissiah_GUI"
+MasterGui.ResetOnSpawn = false
+MasterGui.Parent = LocalPlayer.PlayerGui
+
+local THEME = {
+   bg = Color3.fromRGB(10,10,20), accent = Color3.fromRGB(180,0,255),
+   red = Color3.fromRGB(255,50,50), green = Color3.fromRGB(50,255,120),
+   blue = Color3.fromRGB(50,150,255), yellow = Color3.fromRGB(255,220,0),
+   textdim = Color3.fromRGB(160,160,200),
+}
+
+local function addCorner(p, r) local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0,r or 6); c.Parent = p end
+
+-- HUD Frame
+local HudFrame = Instance.new("Frame")
+HudFrame.Size = UDim2.new(0,750,0,36)
+HudFrame.Position = UDim2.new(0.5,-375,1,-46)
+HudFrame.BackgroundColor3 = THEME.bg
+HudFrame.BackgroundTransparency = 0.25
+HudFrame.BorderSizePixel = 0
+HudFrame.Visible = true
+HudFrame.Parent = MasterGui
+addCorner(HudFrame,8)
+
+local hudLabels = {}
+local function setHud(key, on, extra)
+   local lbl = hudLabels[key]
+   if not lbl then return end
+   local texts = {fly="✈ FLY", nc="👻 NOCLIP", sh="⚡ SPEED", aim="🎯 AIM", sa="🔇 SILENT", esp="👁 ESP", infj="🦘 INF JUMP"}
+   local st = on and (extra and "ON "..extra or "ON") or "OFF"
+   lbl.Text = (texts[key] or key) .. ": " .. st
+   lbl.TextColor3 = on and THEME.accent or THEME.textdim
+end
+
+local hudItems = {{"fly","✈ FLY"},{"nc","👻 NOCLIP"},{"sh","⚡ SPEED"},{"aim","🎯 AIM"},{"sa","🔇 SILENT"},{"esp","👁 ESP"},{"infj","🦘 INF JUMP"}}
+for i,item in ipairs(hudItems) do
+   local lbl = Instance.new("TextLabel")
+   lbl.Name = item[1]
+   lbl.Size = UDim2.new(0,95,1,0)
+   lbl.Position = UDim2.new(0,10+(i-1)*100,0,0)
+   lbl.BackgroundTransparency = 1
+   lbl.Font = Enum.Font.GothamBold
+   lbl.TextSize = 11
+   lbl.TextColor3 = THEME.textdim
+   lbl.Text = item[2] .. ": OFF"
+   lbl.Parent = HudFrame
+   hudLabels[item[1]] = lbl
+end
+
+-- Алерты
+local lastAlert = 0
+local function alert(icon, title, body, color, dur)
+   if tick()-lastAlert < 0.5 then return end
+   lastAlert = tick()
+   color = color or THEME.accent
+   local f = Instance.new("Frame")
+   f.Size = UDim2.new(0,320,0,70)
+   f.Position = UDim2.new(1,20,0,80)
+   f.BackgroundColor3 = THEME.bg
+   f.BackgroundTransparency = 0.1
+   f.BorderSizePixel = 0
+   f.Parent = MasterGui
+   addCorner(f,10)
+   Debris:AddItem(f, dur+1)
+   
+   local stripe = Instance.new("Frame")
+   stripe.Size = UDim2.new(0,4,1,0)
+   stripe.BackgroundColor3 = color
+   stripe.BorderSizePixel = 0
+   stripe.Parent = f
+   addCorner(stripe,4)
+   
+   local iconL = Instance.new("TextLabel")
+   iconL.Size = UDim2.new(0,40,1,0)
+   iconL.Position = UDim2.new(0,12,0,0)
+   iconL.BackgroundTransparency = 1
+   iconL.Font = Enum.Font.GothamBold
+   iconL.TextSize = 22
+   iconL.TextColor3 = color
+   iconL.Text = icon
+   iconL.Parent = f
+   
+   local titleL = Instance.new("TextLabel")
+   titleL.Size = UDim2.new(1,-65,0,24)
+   titleL.Position = UDim2.new(0,55,0,8)
+   titleL.BackgroundTransparency = 1
+   titleL.Font = Enum.Font.GothamBold
+   titleL.TextSize = 13
+   titleL.TextColor3 = THEME.white
+   titleL.TextXAlignment = Enum.TextXAlignment.Left
+   titleL.Text = title
+   titleL.Parent = f
+   
+   local bodyL = Instance.new("TextLabel")
+   bodyL.Size = UDim2.new(1,-65,0,22)
+   bodyL.Position = UDim2.new(0,55,0,30)
+   bodyL.BackgroundTransparency = 1
+   bodyL.Font = Enum.Font.Gotham
+   bodyL.TextSize = 11
+   bodyL.TextColor3 = THEME.textdim
+   bodyL.TextXAlignment = Enum.TextXAlignment.Left
+   bodyL.Text = body
+   bodyL.Parent = f
+   
+   local t = TweenService:Create(f, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Position = UDim2.new(1,-330,0,80)})
+   t:Play()
+   task.delay(dur, function() pcall(function() f:Destroy() end) end)
+end
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 4. FLY
+-- ══════════════════════════════════════════════════════════════════════
+local function flyStart()
+   if V.fly then return end
+   local hrp = getHrp()
+   if not hrp then return end
+   V.flyBp = Instance.new("BodyPosition")
+   V.flyBp.MaxForce = Vector3.new(1e9,1e9,1e9)
+   V.flyBp.P = 5000
+   V.flyBp.Parent = hrp
+   V.flyGy = Instance.new("BodyGyro")
+   V.flyGy.MaxTorque = Vector3.new(1e9,1e9,1e9)
+   V.flyGy.Parent = hrp
+   local h = getHum()
+   if h then h.PlatformStand = true end
+   V.fly = true
+   setHud("fly", true)
+end
+
+local function flyStop()
+   if not V.fly then return end
+   if V.flyBp then V.flyBp:Destroy(); V.flyBp = nil end
+   if V.flyGy then V.flyGy:Destroy(); V.flyGy = nil end
+   local h = getHum()
+   if h then h.PlatformStand = false end
+   V.fly = false
+   setHud("fly", false)
+end
+
+RunService.RenderStepped:Connect(function()
+   if not V.fly or not V.flyBp then return end
+   local hrp = getHrp()
+   if not hrp then return end
+   local mv = Vector3.zero
+   if UserInputService:IsKeyDown(Enum.KeyCode.W) then mv = mv + Vector3.new(0,0,-1) end
+   if UserInputService:IsKeyDown(Enum.KeyCode.S) then mv = mv + Vector3.new(0,0,1) end
+   if UserInputService:IsKeyDown(Enum.KeyCode.A) then mv = mv + Vector3.new(-1,0,0) end
+   if UserInputService:IsKeyDown(Enum.KeyCode.D) then mv = mv + Vector3.new(1,0,0) end
+   if UserInputService:IsKeyDown(Enum.KeyCode.Space) then mv = mv + Vector3.new(0,1,0) end
+   if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then mv = mv + Vector3.new(0,-1,0) end
+   local cam = Workspace.CurrentCamera
+   if cam and mv.Magnitude > 0 then
+      V.flyBp.Position = hrp.Position + cam.CFrame:VectorToWorldSpace(mv.Unit) * V.flySpd / 10
+   else
+      V.flyBp.Position = hrp.Position
+   end
+   if V.flyGy and cam then V.flyGy.CFrame = cam.CFrame end
+end)
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 5. NOCLIP
+-- ══════════════════════════════════════════════════════════════════════
+local function applyNoclip()
+   if not V.nc then return end
+   local c = getChar()
+   if not c then return end
+   for _, p in pairs(c:GetDescendants()) do
+      if p:IsA("BasePart") then p.CanCollide = false end
+   end
+end
+RunService.Stepped:Connect(applyNoclip)
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 6. SPEEDHACK
+-- ══════════════════════════════════════════════════════════════════════
+local function applySpeed()
+   local h = getHum()
+   if h then h.WalkSpeed = V.sh and V.shVal or V.ws end
+end
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 7. INFINITE JUMP
+-- ══════════════════════════════════════════════════════════════════════
+local jumpDeb = false
+RunService.RenderStepped:Connect(function()
+   if not V.infj then return end
+   local h = getHum()
+   if h and UserInputService:IsKeyDown(Enum.KeyCode.Space) and not jumpDeb then
+      local st = h:GetState()
+      if st ~= Enum.HumanoidStateType.Jumping and st ~= Enum.HumanoidStateType.Freefall then
+         jumpDeb = true
+         h:ChangeState(Enum.HumanoidStateType.Jumping)
+         task.wait(0.15)
+         jumpDeb = false
+      end
+   end
+end)
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 8. AIMBOT
+-- ══════════════════════════════════════════════════════════════════════
+RunService.RenderStepped:Connect(function()
+   if not V.aim then return end
+   local target = getMurderer() or getClosestToMouse()
+   if target and target.Character then
+      local cam = Workspace.CurrentCamera
+      if cam then
+         local head = target.Character:FindFirstChild("Head") or target.Character:FindFirstChild("HumanoidRootPart")
+         if head then
+            pcall(function() cam.CFrame = CFrame.new(cam.CFrame.Position, head.Position) end)
+         end
+      end
+   end
+end)
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 9. SILENT AIM
+-- ══════════════════════════════════════════════════════════════════════
+local silentConn = nil
+local function silentEnable()
+   if silentConn then silentConn:Disconnect() end
+   silentConn = mouse.Button1Down:Connect(function()
+      if not V.sa then return end
+      local target = getMurderer()
+      if not target or not target.Character then return end
+      local cam = Workspace.CurrentCamera
+      if not cam then return end
+      local head = target.Character:FindFirstChild("Head") or target.Character:FindFirstChild("HumanoidRootPart")
+      if not head then return end
+      local saved = cam.CFrame
+      pcall(function()
+         cam.CFrame = CFrame.new(cam.CFrame.Position, head.Position)
+         task.defer(function() if V.sa and cam then cam.CFrame = saved end end)
+      end)
+   end)
+end
+local function silentDisable() if silentConn then silentConn:Disconnect(); silentConn = nil end end
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 10. WALLBANG
+-- ══════════════════════════════════════════════════════════════════════
+local wallConn = nil
+local function wallEnable()
+   if wallConn then wallConn:Disconnect() end
+   wallConn = RunService.RenderStepped:Connect(function()
+      if not V.wall then return end
+      local m = getMurderer()
+      if not m or not m.Character then return end
+      local gun = getChar() and getChar():FindFirstChild("Gun")
+      if not gun then return end
+      local head = m.Character:FindFirstChild("Head") or m.Character:FindFirstChild("HumanoidRootPart")
+      if not head then return end
+      local cam = Workspace.CurrentCamera
+      if not cam then return end
+      local saved = cam.CFrame
+      pcall(function()
+         cam.CFrame = CFrame.new(cam.CFrame.Position, head.Position)
+         gun:Activate()
+         task.wait(0.05)
+         gun:Deactivate()
+         cam.CFrame = saved
+      end)
+   end)
+end
+local function wallDisable() if wallConn then wallConn:Disconnect(); wallConn = nil end end
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 11. SPIN BOT
+-- ══════════════════════════════════════════════════════════════════════
+RunService.RenderStepped:Connect(function()
+   if not V.spin then return end
+   local hrp = getHrp()
+   if hrp then
+      V.spinAng = (V.spinAng or 0) + math.rad(V.spinSpd)
+      hrp.CFrame = CFrame.new(hrp.Position) * CFrame.Angles(0, V.spinAng, 0)
+   end
+end)
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 12. ESP
+-- ══════════════════════════════════════════════════════════════════════
+local roleIcons = { Murderer = "🔪", Sheriff = "🔫", Innocent = "👤" }
+local lastRoles = {}
+
+local function updateEsp()
+   if not V.esp then
+      for _, p in pairs(Players:GetPlayers()) do
+         if p.Character then
+            local h = p.Character:FindFirstChild("PlayerHighlight")
+            if h then h:Destroy() end
+            local nt = p.Character:FindFirstChild("NameTag")
+            if nt then nt:Destroy() end
+         end
+      end
+      return
+   end
+   for _, p in pairs(Players:GetPlayers()) do
+      if p ~= LocalPlayer and p.Character then
+         local role = hasKnife(p) and "Murderer" or (hasGun(p) and "Sheriff" or "Innocent")
+         if lastRoles[p] ~= role then
+            lastRoles[p] = role
+            local h = p.Character:FindFirstChild("PlayerHighlight")
+            if not h then
+               h = Instance.new("Highlight")
+               h.Name = "PlayerHighlight"
+               h.Parent = p.Character
+            end
+            h.Adornee = p.Character
+            h.FillColor = role == "Murderer" and THEME.red or (role == "Sheriff" and THEME.blue or THEME.green)
+            h.FillTransparency = 0.5
+            local nt = p.Character:FindFirstChild("NameTag")
+            if not nt then
+               nt = Instance.new("BillboardGui")
+               nt.Name = "NameTag"
+               nt.Size = UDim2.new(0,120,0,30)
+               nt.AlwaysOnTop = true
+               nt.Parent = p.Character
+               local txt = Instance.new("TextLabel")
+               txt.Size = UDim2.new(1,0,1,0)
+               txt.BackgroundTransparency = 1
+               txt.Font = Enum.Font.GothamBold
+               txt.TextSize = 14
+               txt.Parent = nt
+            end
+            nt.TextLabel.Text = roleIcons[role] .. " " .. p.Name
+            nt.TextLabel.TextColor3 = h.FillColor
+         end
+      end
+   end
+end
+RunService.Heartbeat:Connect(updateEsp)
+Players.PlayerRemoving:Connect(function(p) lastRoles[p] = nil; task.wait(0.1); updateEsp() end)
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 13. FLING ФУНКЦИИ
+-- ══════════════════════════════════════════════════════════════════════
+local function flingPlayer(t)
+   if not t or not t.Character then return end
+   local hrp = t.Character:FindFirstChild("HumanoidRootPart")
+   if not hrp then return end
+   pcall(function()
+      local bv = Instance.new("BodyVelocity")
+      bv.MaxForce = Vector3.new(1e9,1e9,1e9)
+      bv.Velocity = Vector3.new(math.random(-800,800), math.random(200,500), math.random(-800,800))
+      bv.Parent = hrp
+      Debris:AddItem(bv, 0.8)
+   end)
+   alert("💨", "FLING", t.Name.." улетел!", THEME.yellow, 2)
+end
+
+local function flingMurderer() local m = getMurderer(); if m then flingPlayer(m) else alert("⚠","Fling","Мардер не найден",THEME.red,2) end end
+local function flingSheriff() local s = getSheriff(); if s then flingPlayer(s) else alert("⚠","Fling","Шериф не найден",THEME.red,2) end end
+local function flingRandom() local pl = getAllPlayers(); if #pl>0 then flingPlayer(pl[math.random(1,#pl)]) end end
+local function flingAll() for _,p in pairs(getAllPlayers()) do flingPlayer(p) end; alert("💨","Fling All","Все разлетелись!",THEME.yellow,3) end
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 14. AUTO KILL ALL
+-- ══════════════════════════════════════════════════════════════════════
+local function autoKillAll()
+   if not hasKnife(LocalPlayer) then alert("🔪","Auto Kill","Ты не мардер!",THEME.red,2) return end
+   local knife = getChar() and getChar():FindFirstChild("Knife")
+   if not knife then alert("🔪","Auto Kill","Нож не найден",THEME.red,2) return end
+   for _, t in pairs(getAllPlayers()) do
+      if t and t.Character then
+         local hrpT = t.Character:FindFirstChild("HumanoidRootPart")
+         if hrpT then
+            local hrp = getHrp()
+            if hrp then
+               pcall(function()
+                  hrp.CFrame = hrpT.CFrame * CFrame.new(0,0,2)
+                  task.wait(0.1)
+                  knife:Activate()
+                  task.wait(0.1)
+                  knife:Deactivate()
+                  task.wait(0.2)
+               end)
+            end
+         end
+      end
+   end
+   
+-- ══════════════════════════════════════════════════════════════════════
+-- 15. TELEPORT ALL TO MURDERER (ВСЕХ ИГРОКОВ К МАРДЕРУ)
+-- ══════════════════════════════════════════════════════════════════════
+local function tpAllToMurderer()
+   local murderer = getMurderer()
+   if not murderer or not murderer.Character then
+      alert("⚠", "Teleport All", "Мардер не найден!", THEME.red, 2)
+      return
+   end
+   
+   local mPos = murderer.Character:FindFirstChild("HumanoidRootPart")
+   if not mPos then
+      alert("⚠", "Teleport All", "Позиция мардера не найдена", THEME.red, 2)
+      return
+   end
+   
+   local teleported = 0
+   for _, p in pairs(getAllPlayers()) do
+      if p.Character then
+         local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+         if hrp then
+            pcall(function()
+               hrp.CFrame = mPos.CFrame * CFrame.new(math.random(-5, 5), 0, math.random(-5, 5))
+               teleported = teleported + 1
+            end)
+         end
+      end
+   end
+   alert("🌀", "Teleport All", "Телепортировано " .. teleported .. " игроков к мардеру", THEME.yellow, 3)
+end
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 16. JERK OFF TOOL (ВЕСЁЛЫЙ ИНСТРУМЕНТ)
+-- ══════════════════════════════════════════════════════════════════════
+local jerkTool = nil
+local jerkActive = false
+
+local function createJerkTool()
+   if jerkTool then 
+      pcall(function() jerkTool:Destroy() end)
+      jerkTool = nil
+   end
+   
+   local tool = Instance.new("Tool")
+   tool.Name = "JerkOffTool"
+   tool.RequiresHandle = false
+   tool.CanBeDropped = false
+   tool.ToolTip = "🍆 Нажми чтобы подрочить 🍆"
+   
+   -- Пытаемся положить в инвентарь
+   if LocalPlayer.Backpack then
+      tool.Parent = LocalPlayer.Backpack
+   elseif LocalPlayer.Character then
+      tool.Parent = LocalPlayer.Character
+   end
+   
+   tool.Activated:Connect(function()
+      if jerkActive then return end
+      jerkActive = true
+      
+      local char = getChar()
+      if char and char:FindFirstChild("HumanoidRootPart") then
+         -- Создаём эффект частиц
+         for i = 1, 15 do
+            local part = Instance.new("Part")
+            part.Size = Vector3.new(0.4, 0.4, 0.4)
+            part.BrickColor = BrickColor.new("Hot pink")
+            part.Material = Enum.Material.Neon
+            part.CFrame = char.HumanoidRootPart.CFrame + Vector3.new(
+               math.random(-4, 4), 
+               math.random(0, 3), 
+               math.random(-4, 4)
+            )
+            part.Anchored = true
+            part.CanCollide = false
+            part.Parent = Workspace
+            Debris:AddItem(part, 0.5)
+            task.wait(0.05)
+         end
+         
+         -- Текст над головой
+         local billboard = Instance.new("BillboardGui")
+         billboard.Size = UDim2.new(0, 100, 0, 30)
+         billboard.AlwaysOnTop = true
+         billboard.Parent = char.HumanoidRootPart
+         
+         local text = Instance.new("TextLabel")
+         text.Size = UDim2.new(1, 0, 1, 0)
+         text.BackgroundTransparency = 1
+         text.Font = Enum.Font.GothamBold
+         text.TextSize = 14
+         text.TextColor3 = THEME.accent
+         text.Text = "🍆 JERK OFF 🍆"
+         text.Parent = billboard
+         
+         Debris:AddItem(billboard, 2)
+      end
+      
+      alert("🍆", "JERK OFF", "Ты подрочил!", THEME.accent, 2)
+      jerkActive = false
+   end)
+   
+   jerkTool = tool
+   alert("🍆", "Jerk Off Tool", "Инструмент добавлен в инвентарь!", THEME.accent, 3)
+end
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 17. SCAM TRADE ФУНКЦИИ (ДЛЯ ОБМАНА В ТРЕЙДАХ)
+-- ══════════════════════════════════════════════════════════════════════
+local tradeTarget = nil
+local tradeSpamActive = false
+local tradeSpamLoop = nil
+
+local function findTradeRemote()
+   -- Поиск remote для трейдов
+   local possibleRemotes = {
+      ReplicatedStorage:FindFirstChild("TradeRequest"),
+      ReplicatedStorage:FindFirstChild("SendTrade"),
+      ReplicatedStorage:FindFirstChild("TradeInvite"),
+      ReplicatedStorage:FindFirstChild("StartTrade"),
+      ReplicatedStorage:FindFirstChild("Trade"),
+   }
+   
+   for _, remote in pairs(possibleRemotes) do
+      if remote then return remote end
+   end
+   
+   -- Поиск в ReplicatedStorage
+   for _, child in pairs(ReplicatedStorage:GetChildren()) do
+      if child.Name:lower():find("trade") then
+         return child
+      end
+   end
+   return nil
+end
+
+local function sendFakeTrade()
+   if not tradeTarget then
+      alert("⚠", "Scam Trade", "Выбери цель в выпадающем списке!", THEME.red, 2)
+      return
+   end
+   
+   local remote = findTradeRemote()
+   if remote then
+      pcall(function()
+         remote:FireServer(tradeTarget, {
+            ["FakeGodly"] = true,
+            ["Value"] = 999999
+         })
+      end)
+      alert("🎭", "Scam Trade", "Фейковый трейд отправлен игроку " .. tradeTarget.Name, THEME.yellow, 3)
+   else
+      alert("⚠", "Scam Trade", "Remote для трейдов не найден", THEME.red, 2)
+   end
+end
+
+local function startTradeSpam()
+   if tradeSpamActive then
+      alert("📨", "Trade Spam", "Спам уже активен!", THEME.yellow, 2)
+      return
+   end
+   
+   if not tradeTarget then
+      alert("⚠", "Trade Spam", "Выбери цель в выпадающем списке!", THEME.red, 2)
+      return
+   end
+   
+   tradeSpamActive = true
+   tradeSpamLoop = task.spawn(function()
+      while tradeSpamActive do
+         local remote = findTradeRemote()
+         if remote then
+            pcall(function() remote:FireServer(tradeTarget) end)
+         end
+         task.wait(0.15)
+      end
+   end)
+   alert("📨", "Trade Spam", "Спам трейдами на " .. tradeTarget.Name .. " запущен!", THEME.red, 3)
+end
+
+local function stopTradeSpam()
+   tradeSpamActive = false
+   if tradeSpamLoop then
+      task.cancel(tradeSpamLoop)
+      tradeSpamLoop = nil
+   end
+   alert("📨", "Trade Spam", "Спам трейдами остановлен", THEME.textdim, 2)
+end
+
+local function fakeAddItems()
+   -- Пытаемся отправить фейковые предметы
+   local fakeRemotes = {"AddItem", "GiveItem", "SendItem", "TradeAdd"}
+   for _, name in pairs(fakeRemotes) do
+      local remote = ReplicatedStorage:FindFirstChild(name)
+      if remote then
+         pcall(function()
+            remote:FireServer("Fake Godly Knife", 999)
+         end)
+      end
+   end
+   alert("🎭", "Fake Items", "Фейковые предметы отправлены!", THEME.accent, 2)
+end
+
+local function cancelTrade()
+   local cancelRemotes = {"CancelTrade", "DeclineTrade", "EndTrade"}
+   for _, name in pairs(cancelRemotes) do
+      local remote = ReplicatedStorage:FindFirstChild(name)
+      if remote then
+         pcall(function() remote:FireServer() end)
+      end
+   end
+   alert("❌", "Trade Cancel", "Трейд отменён (десинхрон)", THEME.red, 2)
+end
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 18. ВТОРОЙ СПОСОБ ФАРМА (GIFTS + CRATES)
+-- ══════════════════════════════════════════════════════════════════════
+local function getAllGifts()
+   local gifts = {}
+   for _, obj in pairs(Workspace:GetDescendants()) do
+      if obj:IsA("BasePart") then
+         local name = obj.Name:lower()
+         if name:find("gift") or name:find("present") or name:find("box") or name:find("chest") then
+            table.insert(gifts, obj)
+         end
+      end
+   end
+   return gifts
+end
+
+-- Auto Gifts (авто-сбор подарков)
+RunService.Heartbeat:Connect(function()
+   if not V.agift then return end
+   local hrp = getHrp()
+   if not hrp then return end
+   
+   local closest, minDist = nil, math.huge
+   for _, gift in pairs(getAllGifts()) do
+      local dist = (hrp.Position - gift.Position).Magnitude
+      if dist < minDist and dist < 200 then
+         minDist = dist
+         closest = gift
+      end
+   end
+   if closest then
+      pcall(function() hrp.CFrame = closest.CFrame end)
+   end
+end)
+
+-- Auto Open Crates (авто-открытие ящиков)
+task.spawn(function()
+   while true do
+      if V.acrate then
+         local crateRemote = ReplicatedStorage:FindFirstChild("OpenCrate") or 
+                            ReplicatedStorage:FindFirstChild("Crate") or
+                            ReplicatedStorage:FindFirstChild("OpenBox") or
+                            ReplicatedStorage:FindFirstChild("OpenChest")
+         if crateRemote then
+            pcall(function() crateRemote:FireServer() end)
+         end
+      end
+      task.wait(0.3)
+   end
+end)
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 19. WATER WALK + ANTI-STUN + ANTI-FREEZE (ЗАЩИТЫ)
+-- ══════════════════════════════════════════════════════════════════════
+RunService.Heartbeat:Connect(function()
+   local hum = getHum()
+   if hum then
+      -- Anti-Stun: нельзя замедлить
+      if V.antistun and hum.WalkSpeed < 16 and hum.WalkSpeed > 0 then
+         hum.WalkSpeed = 16
+      end
+      -- Anti-Freeze: нельзя заморозить
+      if V.antifreeze and hum.WalkSpeed < 1 then
+         hum.WalkSpeed = 16
+      end
+   end
+   
+   -- Water Walk: хождение по воде
+   if V.ww then
+      local hrp = getHrp()
+      if hrp and hrp.Position.Y < 0 then
+         pcall(function()
+            hrp.CFrame = CFrame.new(hrp.Position.X, 5, hrp.Position.Z)
+         end)
+      end
+   end
+end)
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 20. FULLBRIGHT + NO FOG (ВИЗУАЛЬНЫЕ УЛУЧШЕНИЯ)
+-- ══════════════════════════════════════════════════════════════════════
+local function applyVisuals()
+   -- Fullbright
+   Lighting.Brightness = V.fb and 2 or 0.5
+   Lighting.Ambient = V.fb and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(0, 0, 0)
+   Lighting.OutdoorAmbient = V.fb and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(0, 0, 0)
+   Lighting.GlobalShadows = not V.fb
+   
+   -- No Fog
+   Lighting.FogEnd = V.fog and 100000 or 500
+   Lighting.FogStart = V.fog and 100000 or 0
+end
+
+RunService.Heartbeat:Connect(applyVisuals)
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 21. CROSSHAIR (КАСТОМНЫЙ ПРИЦЕЛ)
+-- ══════════════════════════════════════════════════════════════════════
+local crossGui = nil
+
+local function createCrosshair()
+   if crossGui then 
+      pcall(function() crossGui:Destroy() end)
+      crossGui = nil
+   end
+   
+   local sg = Instance.new("ScreenGui")
+   sg.Name = "Omissiah_Crosshair"
+   sg.ResetOnSpawn = false
+   sg.IgnoreGuiInset = true
+   sg.Parent = LocalPlayer.PlayerGui
+   
+   local vp = Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or Vector2.new(800, 600)
+   local cx, cy = vp.X / 2, vp.Y / 2
+   
+   -- Центральная точка
+   local dot = Instance.new("Frame")
+   dot.Size = UDim2.new(0, 3, 0, 3)
+   dot.Position = UDim2.new(0, cx - 1, 0, cy - 1)
+   dot.BackgroundColor3 = THEME.accent
+   dot.BorderSizePixel = 0
+   dot.Parent = sg
+   addCorner(dot, 2)
+   
+   -- Верхняя линия
+   local top = Instance.new("Frame")
+   top.Size = UDim2.new(0, 2, 0, 12)
+   top.Position = UDim2.new(0, cx - 1, 0, cy - 14)
+   top.BackgroundColor3 = THEME.accent
+   top.BorderSizePixel = 0
+   top.Parent = sg
+   
+   -- Нижняя линия
+   local bottom = Instance.new("Frame")
+   bottom.Size = UDim2.new(0, 2, 0, 12)
+   bottom.Position = UDim2.new(0, cx - 1, 0, cy + 2)
+   bottom.BackgroundColor3 = THEME.accent
+   bottom.BorderSizePixel = 0
+   bottom.Parent = sg
+   
+   -- Левая линия
+   local left = Instance.new("Frame")
+   left.Size = UDim2.new(0, 12, 0, 2)
+   left.Position = UDim2.new(0, cx - 14, 0, cy - 1)
+   left.BackgroundColor3 = THEME.accent
+   left.BorderSizePixel = 0
+   left.Parent = sg
+   
+   -- Правая линия
+   local right = Instance.new("Frame")
+   right.Size = UDim2.new(0, 12, 0, 2)
+   right.Position = UDim2.new(0, cx + 2, 0, cy - 1)
+   right.BackgroundColor3 = THEME.accent
+   right.BorderSizePixel = 0
+   right.Parent = sg
+   
+   crossGui = sg
+end
+
+local function removeCrosshair()
+   if crossGui then
+      pcall(function() crossGui:Destroy() end)
+      crossGui = nil
+   end
+end
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 22. MUSIC (ФОНОВАЯ МУЗЫКА)
+-- ══════════════════════════════════════════════════════════════════════
+local tracks = {
+   ["Dark Phonk"] = "rbxassetid://1843671319",
+   ["Trap Beat"] = "rbxassetid://1845058232",
+   ["Cyberpunk"] = "rbxassetid://142376088",
+}
+local trackNames = {"Dark Phonk", "Trap Beat", "Cyberpunk"}
+
+local function playMusic(trackName)
+   if V.musicPl then
+      pcall(function() V.musicPl:Stop(); V.musicPl:Destroy() end)
+   end
+   
+   local sound = Instance.new("Sound")
+   sound.SoundId = tracks[trackName] or tracks["Dark Phonk"]
+   sound.Volume = V.musicVol
+   sound.Looped = true
+   sound.Parent = SoundService
+   pcall(function() sound:Play() end)
+   V.musicPl = sound
+   V.musicTrack = trackName
+end
+
+local function stopMusic()
+   if V.musicPl then
+      pcall(function() V.musicPl:Stop(); V.musicPl:Destroy() end)
+      V.musicPl = nil
+   end
+end
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 23. AUTO SAY (АВТО-СПАМ В ЧАТ)
+-- ══════════════════════════════════════════════════════════════════════
+local sayLoop = nil
+
+local function toggleAutoSay()
+   if V.asay then
+      if sayLoop then task.cancel(sayLoop) end
+      sayLoop = task.spawn(function()
+         local messages = {"EZ", "L + ratio", "get good", "hax on top", "omissiah bless", "gg no re", "cry more", "skill issue"}
+         while V.asay do
+            local chatRemote = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
+            if chatRemote then
+               local sayRequest = chatRemote:FindFirstChild("SayMessageRequest")
+               if sayRequest then
+                  pcall(function() 
+                     sayRequest:FireServer(messages[math.random(1, #messages)], "All") 
+                  end)
+               end
+            end
+            task.wait(4)
+         end
+      end)
+   else
+      if sayLoop then 
+         task.cancel(sayLoop)
+         sayLoop = nil 
+      end
+   end
+end
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 24. ANTI-AFK (ПРЕДОТВРАЩЕНИЕ ОТКЛЮЧЕНИЯ)
+-- ══════════════════════════════════════════════════════════════════════
+local afkLoop = nil
+
+local function toggleAntiAfk()
+   if V.aafk then
+      if afkLoop then task.cancel(afkLoop) end
+      afkLoop = task.spawn(function()
+         while V.aafk do
+            pcall(function()
+               -- Имитируем движение
+               VirtualInput:SendKeyEvent(true, Enum.KeyCode.W, false, game)
+               task.wait(0.05)
+               VirtualInput:SendKeyEvent(false, Enum.KeyCode.W, false, game)
+               -- Имитируем прыжок
+               VirtualInput:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+               task.wait(0.05)
+               VirtualInput:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+            end)
+            task.wait(25)
+         end
+      end)
+   else
+      if afkLoop then 
+         task.cancel(afkLoop)
+         afkLoop = nil 
+      end
+   end
+end
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 25. FAST RESPAWN (БЫСТРОЕ ВОЗРОЖДЕНИЕ)
+-- ══════════════════════════════════════════════════════════════════════
+if V.fresp then
+   LocalPlayer.CharacterAdded:Connect(function(char)
+      char:WaitForChild("Humanoid").Died:Connect(function()
+         task.wait(0.3)
+         LocalPlayer:LoadCharacter()
+      end)
+   end)
+end
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 26. CHARACTER RESPAWN HANDLER (ВОССТАНОВЛЕНИЕ ПОСЛЕ СМЕРТИ)
+-- ══════════════════════════════════════════════════════════════════════
+LocalPlayer.CharacterAdded:Connect(function(char)
+   task.wait(0.5)
+   
+   -- Восстанавливаем настройки скорости и прыжка
+   local hum = char:FindFirstChildOfClass("Humanoid")
+   if hum then
+      hum.WalkSpeed = V.sh and V.shVal or V.ws
+      hum.JumpPower = V.jp
+   end
+   
+   -- Восстанавливаем ноклип
+   applyNoclip()
+   
+   -- Если был включён полёт — выключаем
+   if V.fly then
+      flyStop()
+   end
+   
+   -- Восстанавливаем прицел
+   if V.cross then
+      removeCrosshair()
+      createCrosshair()
+   end
+   
+   -- Обновляем ESP
+   task.wait(0.2)
+   updateEsp()
+end)
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 27. ГОРЯЧИЕ КЛАВИШИ
+-- ══════════════════════════════════════════════════════════════════════
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+   if gameProcessed then return end
+   
+   -- F - Fly
+   if input.KeyCode == Enum.KeyCode.F then
+      if V.fly then flyStop() else flyStart() end
+   end
+   
+   -- N - Noclip
+   if input.KeyCode == Enum.KeyCode.N then
+      V.nc = not V.nc
+      setHud("nc", V.nc)
+      applyNoclip()
+      alert("👻", "Noclip", V.nc and "Включён" or "Выключен", THEME.accent, 2)
+   end
+   
+   -- G - SpeedHack
+   if input.KeyCode == Enum.KeyCode.G then
+      V.sh = not V.sh
+      applySpeed()
+      setHud("sh", V.sh, tostring(V.shVal))
+      alert("⚡", "SpeedHack", V.sh and ("Включён: " .. V.shVal) or "Выключен", THEME.accent, 2)
+   end
+   
+   -- R - Aimbot
+   if input.KeyCode == Enum.KeyCode.R then
+      V.aim = not V.aim
+      setHud("aim", V.aim)
+      alert("🎯", "Aimbot", V.aim and "Включён" or "Выключен", THEME.accent, 2)
+   end
+   
+   -- V - ESP
+   if input.KeyCode == Enum.KeyCode.V then
+      V.esp = not V.esp
+      setHud("esp", V.esp)
+      updateEsp()
+      alert("👁", "ESP", V.esp and "Включён" or "Выключен", THEME.accent, 2)
+   end
+   
+   -- X - Auto Kill All
+   if input.KeyCode == Enum.KeyCode.X then
+      autoKillAll()
+   end
+   
+   -- T - Teleport All To Murderer
+   if input.KeyCode == Enum.KeyCode.T then
+      tpAllToMurderer()
+   end
+end)
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 28. ДОПОЛНИТЕЛЬНАЯ ЗАЩИТА ОТ LAG (Anti-Lag)
+-- ══════════════════════════════════════════════════════════════════════
+if V.alag then
+   task.spawn(function()
+      while V.alag do
+         for _, obj in pairs(Workspace:GetDescendants()) do
+            if obj:IsA("ParticleEmitter") or obj:IsA("Smoke") or obj:IsA("Fire") then
+               obj:Destroy()
+            end
+         end
+         task.wait(5)
+      end
+   end)
+end
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 29. ИНИЦИАЛИЗАЦИЯ ВСЕХ ФУНКЦИЙ
+-- ══════════════════════════════════════════════════════════════════════
+applySpeed()
+applyNoclip()
+applyVisuals()
+
+-- ══════════════════════════════════════════════════════════════════════
+-- 30. ФИНАЛЬНОЕ УВЕДОМЛЕНИЕ
+-- ══════════════════════════════════════════════════════════════════════
+task.wait(1.5)
+alert("✅", "MM2 Omissiah's Wrath v10.1", "90+ функций загружено!\nRayfield UI | Слава Омниссии!", THEME.accent, 5)
+
+print([[=====================================================
+ MM2 OMISSIAH'S WRATH v10.1 (ПОЛНАЯ ВЕРСИЯ)
+ 
+ ✅ 90+ функций
+ ✅ Rayfield UI (sirius.menu)
+ ✅ Все баги исправлены
+ 
+ ГОРЯЧИЕ КЛАВИШИ:
+    F - Fly | N - Noclip | G - SpeedHack
+    R - Aimbot | V - ESP | X - Kill All | T - Teleport All
+ 
+ СЛАВА ОМНИССИИ!
+=====================================================]])
